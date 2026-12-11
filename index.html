@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>NEO-KABUKICHŌ 2099</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2304060d'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%2359f6ff'%3E%E3%83%8D%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --neon: #59f6ff;
+      --pink: #ff4f9e;
+      --dim: rgba(140, 210, 230, 0.55);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #03050b;
+      font-family: "Consolas", "Cascadia Mono", "SFMono-Regular", "Courier New", monospace;
+      color: var(--neon);
+      -webkit-user-select: none; user-select: none;
+    }
+    body.dragging { cursor: grabbing; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #backdrop { z-index: 0; image-rendering: pixelated; pointer-events: none; background: #040611; }
+    #backdrop.no-gpu {
+      background:
+        radial-gradient(120% 65% at 50% 82%, rgba(90, 30, 120, 0.55) 0%, rgba(8, 20, 50, 0.7) 42%, #03050b 78%),
+        linear-gradient(#02030a, #06101f 60%, #160a20);
+    }
+    #scene { z-index: 1; image-rendering: auto; touch-action: none; }
+    #grade {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      background:
+        radial-gradient(ellipse 78% 62% at 50% 44%, rgba(0,0,0,0) 36%, rgba(0,0,0,0.16) 66%, rgba(0,0,0,0.66) 100%),
+        repeating-linear-gradient(0deg, rgba(0,0,0,0.13) 0px, rgba(0,0,0,0.13) 1px, rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px);
+      mix-blend-mode: multiply;
+    }
+    #ui {
+      position: fixed; inset: 0; z-index: 3; pointer-events: none;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 26px 30px 24px;
+      font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+      text-shadow: 0 0 8px rgba(0, 220, 255, 0.55);
+    }
+    #ui .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+    #title { font-size: 15px; letter-spacing: 0.34em; color: #dffcff; }
+    #title small { display: block; margin-top: 5px; font-size: 9px; letter-spacing: 0.28em; color: var(--pink); opacity: 0.85; }
+    #live { text-align: right; color: var(--dim); line-height: 1.9; }
+    #live b { color: #ff5a9e; font-weight: 600; }
+    #hint {
+      position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%);
+      padding: 8px 16px;
+      border: 1px solid rgba(90, 246, 255, 0.22);
+      background: rgba(3, 8, 18, 0.55);
+      color: rgba(203, 250, 255, 0.72);
+      font-size: 10px; letter-spacing: 0.24em; white-space: nowrap;
+      backdrop-filter: blur(3px);
+      animation: hintPulse 5.5s ease-in-out infinite;
+    }
+    @keyframes hintPulse { 0%,100% { opacity: 0.42; } 50% { opacity: 0.95; } }
+    #hint.used { animation: none; opacity: 0 !important; transition: opacity 0.9s ease; }
+    #bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
+    #meta { color: var(--dim); font-size: 9px; line-height: 1.9; letter-spacing: 0.15em; }
+    #meta b { color: #dffcff; }
+    #status { color: rgba(255, 90, 158, 0.86); font-size: 9px; letter-spacing: 0.2em; }
+    #boot {
+      position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: #02040a; color: #d9fbff; gap: 14px;
+      transition: opacity 0.7s ease 0.1s, visibility 0s linear 0.9s;
+    }
+    #boot .kanji { font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo", "MS Gothic", sans-serif; font-size: 26px; letter-spacing: 0.3em; text-shadow: 0 0 18px rgba(0,230,255,0.65), 0 0 4px #0ff; }
+    #boot .sub { font-size: 10px; letter-spacing: 0.4em; color: #ff4f9e; animation: blink 1.1s steps(2, end) infinite; }
+    @keyframes blink { 50% { opacity: 0.25; } }
+    #boot.done { opacity: 0; visibility: hidden; }
+    @media (max-width: 720px) {
+      #ui { padding: 16px; }
+      #hint { font-size: 8px; letter-spacing: 0.12em; }
+      #live { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="backdrop" aria-hidden="true"></canvas>
+  <canvas id="scene"></canvas>
+  <div id="grade" aria-hidden="true"></div>
+  <div id="ui">
+    <div class="row">
+      <div id="title">NEO-KABUKICHŌ<small>新宿 2099 // SECTOR 7</small></div>
+      <div id="live">雨 RAIN: <b>HEAVY</b><br />23:48 JST // 18°C<br />AUTHORITY: <b>TIER-2</b></div>
+    </div>
+    <div id="hint">[ WASD WALK · SHIFT RUN · HOLD MIDDLE MOUSE &amp; DRAG TO LOOK ]</div>
+    <div id="bottom">
+      <div id="meta">食 <b>NOODLES</b> · 電気 <b>OPEN</b> · カラオケ <b>24H</b><br />SIGNAL 98% · NODE <b>KABUKI-09</b> · BUILT BY <b>DEEPSEEK</b> V4.1 FLASH</div>
+      <div id="status">/// STANDBY ///</div>
+    </div>
+  </div>
+  <div id="boot">
+    <div class="kanji">ネオ歌舞伎町</div>
+    <div class="sub">INITIALIZING 初期化中</div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

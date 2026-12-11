@@ -1,0 +1,10 @@
+node_modules/
+dist/
+shots/
+*.mjs
+*.log
+
+# Local tooling databases / agent config, never publish these.
+.pi/
+sourcelens.db
+sourcelens.db-*
